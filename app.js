@@ -18,7 +18,7 @@ function chordsPage(){app.innerHTML=`<section class="panel"><h2>🎸 Dicionário
 function toolsPage(){app.innerHTML=`<section class="panel"><h2>⏱ Metrônomo</h2><div class="big" id="bpm">${tempo}</div><p class="center muted">BATIDAS POR MINUTO (BPM)</p><input type="range" id="range" min="40" max="220" value="${tempo}"><div class="row"><button class="btn" id="less">− 5</button><button class="btn" id="more">+ 5</button></div><div class="center"><div class="beat" id="beats">● ○ ○ ○</div><button class="primary" id="toggle">▶ Iniciar</button></div></section><section class="panel"><h2>🎤 Afinador por microfone</h2><p class="muted">Toque uma corda por vez e permita o acesso ao microfone. Requer conexão HTTPS ou localhost.</p><button class="primary wide" id="tune">Ativar afinador</button><div class="big" id="note">—</div><p class="center muted" id="freq">Aguardando microfone</p><p class="center" id="cents"></p></section>`;function setTempo(v){tempo=Math.max(40,Math.min(220,v));$('bpm').textContent=tempo;$('range').value=tempo;if(clock){clearInterval(clock);clock=setInterval(tick,60000/tempo)}}$('range').oninput=e=>setTempo(+e.target.value);$('less').onclick=()=>setTempo(tempo-5);$('more').onclick=()=>setTempo(tempo+5);function tick(){beat=(beat+1)%4;$('beats').textContent=[0,1,2,3].map(i=>i===beat?'●':'○').join(' ');try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();let o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=beat===0?1100:750;g.gain.value=.09;o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.06)}catch(e){}}$('toggle').onclick=()=>{if(clock){clearInterval(clock);clock=null;$('toggle').textContent='▶ Iniciar';$('beats').textContent='● ○ ○ ○'}else{tick();clock=setInterval(tick,60000/tempo);$('toggle').textContent='■ Parar'}};$('tune').onclick=async()=>{try{let stream=await navigator.mediaDevices.getUserMedia({audio:true}),ctx=new(window.AudioContext||window.webkitAudioContext)(),an=ctx.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=.15;ctx.createMediaStreamSource(stream).connect(an);let data=new Float32Array(an.fftSize);$('tune').textContent='Microfone ligado';function loop(){if(!document.getElementById('note')){stream.getTracks().forEach(t=>t.stop());ctx.close();return}an.getFloatTimeDomainData(data);let rms=Math.sqrt(data.reduce((s,x)=>s+x*x,0)/data.length);if(rms>.008){let f=autoPitch(data,ctx.sampleRate);if(f>45&&f<1000){let midi=Math.round(69+12*Math.log2(f/440)),name=N[(midi%12+12)%12],ideal=440*2**((midi-69)/12),c=Math.round(1200*Math.log2(f/ideal));$('note').textContent=name;$('freq').textContent=f.toFixed(1)+' Hz';$('cents').textContent=(c>0?'+':'')+c+' cents · '+(Math.abs(c)<5?'Afinado':c<0?'Abaixo da nota':'Acima da nota')}}requestAnimationFrame(loop)}loop()}catch(e){$('freq').textContent='Não foi possível abrir o microfone. Confira as permissões do Chrome e a conexão segura.'}}}
 
 function voicePage(){
-let sequence=JSON.parse(localStorage.getItem('mmm_voice_sequence')||'[]'),lastCandidate='',candidateSince=0,lastAdded='',stream=null,ctx=null,raf=null,running=false;
+let sequence=JSON.parse(localStorage.getItem('mmm_voice_sequence')||'[]'),lastCandidate='',candidateSince=0,lastAdded='',stream=null,ctx=null,raf=null,running=false,pitchHistory=[];
 app.innerHTML=`<section class="panel"><h2>🎤 Detector e sequência da voz</h2><p class="muted">Toque em começar e cante uma melodia. O aplicativo identifica as notas e registra a sequência na ordem em que você canta.</p><button class="primary wide" id="voiceStart">▶ Começar a escutar</button><div class="result center" style="padding:22px 12px"><p class="muted" style="margin:0">NOTA DETECTADA AGORA</p><div class="big" id="voiceNote">—</div><b id="voiceSolfege">Aguardando sua voz</b><p class="muted" id="voiceHz">Frequência: —</p><div id="voiceStatus" class="pill">Microfone desligado</div><p id="voiceCents" class="muted" style="margin-bottom:0">Cante uma nota sustentada ou uma melodia.</p></div></section><section class="panel"><h2>♫ Sequência que você cantou</h2><p class="muted" style="font-size:13px">As notas novas aparecem em ordem. Cante cada nota com clareza; pausas ajudam a separar notas repetidas.</p><div id="sequence" class="result" style="min-height:62px">Ainda não há notas registradas.</div><div class="row" style="margin-top:10px"><button class="btn" id="playSequence">▶ Ouvir sequência</button><button class="btn" id="clearSequence">Limpar sequência</button></div><button class="btn wide" id="copySequence" style="margin-top:9px">Copiar notas</button><p class="muted" id="sequenceMessage" style="font-size:12px"></p></section><section class="panel"><h2>Como usar</h2><ol><li>Fique em um lugar tranquilo e abra o site pelo Chrome.</li><li>Permita o acesso ao microfone.</li><li>Toque em começar e cante o trecho que deseja descobrir.</li><li>Toque em parar quando terminar. Depois, você pode ouvir ou copiar as notas.</li></ol><p class="muted" style="font-size:12px">A detecção é aproximada. Ruídos, instrumentos ao fundo, vibrato e notas muito rápidas podem causar erros. O recurso identifica principalmente a melodia mais aguda/dominante captada pelo microfone, não os acordes completos.</p></section>`;
 function drawSequence(){$('sequence').innerHTML=sequence.length?sequence.map((n,i)=>`<span class="pill" style="margin:3px;display:inline-block">${i+1}. ${esc(n)}</span>`).join(''):'Ainda não há notas registradas.';localStorage.setItem('mmm_voice_sequence',JSON.stringify(sequence))}
 function stop(){running=false;if(raf)cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close();stream=null;ctx=null;raf=null}
@@ -28,10 +28,53 @@ $('playSequence').onclick=async()=>{if(!sequence.length){$('sequenceMessage').te
 drawSequence();
 $('voiceStart').onclick=async()=>{if(running){stop();$('voiceStart').textContent='▶ Começar a escutar';$('voiceStatus').textContent='Microfone desligado';$('voiceCents').textContent='Escuta encerrada. Sua sequência foi salva neste aparelho.';return}
 try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();let analyser=ctx.createAnalyser();analyser.fftSize=8192;analyser.smoothingTimeConstant=.05;ctx.createMediaStreamSource(stream).connect(analyser);let data=new Float32Array(analyser.fftSize);running=true;lastCandidate='';candidateSince=0;$('voiceStart').textContent='■ Parar de escutar';$('voiceStatus').textContent='Escutando sua voz';$('voiceStatus').className='pill';
-function listen(){if(!running||!document.getElementById('voiceNote')){stop();return}analyser.getFloatTimeDomainData(data);let rms=Math.sqrt(data.reduce((sum,x)=>sum+x*x,0)/data.length);if(rms>.012){let f=autoPitch(data,ctx.sampleRate);if(f>65&&f<1000){let midi=Math.round(69+12*Math.log2(f/440)),pc=((midi%12)+12)%12,oct=Math.floor(midi/12)-1,ideal=440*2**((midi-69)/12),c=Math.round(1200*Math.log2(f/ideal)),note=N[pc]+oct;$('voiceNote').textContent=note;$('voiceSolfege').textContent=solfege[pc];$('voiceHz').textContent='Frequência: '+f.toFixed(1)+' Hz';$('voiceCents').textContent=(c>0?'+':'')+c+' cents';$('voiceStatus').textContent=Math.abs(c)<=10?'Afinada':c<0?'Abaixo da nota':'Acima da nota';$('voiceStatus').className='pill';if(note!==lastCandidate){lastCandidate=note;candidateSince=performance.now()}else if(performance.now()-candidateSince>180&&note!==lastAdded){sequence.push(note);lastAdded=note;drawSequence();$('sequenceMessage').textContent='Nota adicionada à sequência.'}}else{lastCandidate='';lastAdded=''}}else{lastCandidate='';lastAdded=''}raf=requestAnimationFrame(listen)}listen();
+function listen(){if(!running||!document.getElementById('voiceNote')){stop();return}analyser.getFloatTimeDomainData(data);let rms=Math.sqrt(data.reduce((sum,x)=>sum+x*x,0)/data.length);if(rms>.018){let f=autoPitch(data,ctx.sampleRate);if(f>65&&f<1000){pitchHistory.push(f);if(pitchHistory.length>5)pitchHistory.shift();let sorted=[...pitchHistory].sort((a,b)=>a-b);f=sorted[Math.floor(sorted.length/2)];let midi=Math.round(69+12*Math.log2(f/440)),pc=((midi%12)+12)%12,oct=Math.floor(midi/12)-1,ideal=440*2**((midi-69)/12),c=Math.round(1200*Math.log2(f/ideal)),note=N[pc]+oct;$('voiceNote').textContent=note;$('voiceSolfege').textContent=solfege[pc];$('voiceHz').textContent='Frequência: '+f.toFixed(1)+' Hz';$('voiceCents').textContent=(c>0?'+':'')+c+' cents';$('voiceStatus').textContent=Math.abs(c)<=10?'Afinada':c<0?'Abaixo da nota':'Acima da nota';$('voiceStatus').className='pill';if(note!==lastCandidate){lastCandidate=note;candidateSince=performance.now()}else if(performance.now()-candidateSince>180&&note!==lastAdded){sequence.push(note);lastAdded=note;drawSequence();$('sequenceMessage').textContent='Nota adicionada à sequência.'}}else{lastCandidate='';lastAdded='';pitchHistory=[]}}else{lastCandidate='';lastAdded='';pitchHistory=[]}raf=requestAnimationFrame(listen)}listen();
 }catch(e){$('voiceStatus').textContent='Não consegui acessar o microfone';$('voiceCents').textContent='Confira a permissão do Chrome e abra o site pelo endereço HTTPS.';$('voiceStart').textContent='Tentar novamente';stop()}}
 }
 
-function autoPitch(buf,sr){let size=buf.length,rms=0;for(let x of buf)rms+=x*x;if(Math.sqrt(rms/size)<.01)return 0;let best=0,bestCorr=0;for(let lag=Math.floor(sr/1000);lag<Math.floor(sr/45);lag++){let corr=0;for(let i=0;i<size-lag;i++)corr+=buf[i]*buf[i+lag];if(corr>bestCorr){bestCorr=corr;best=lag}}return best?sr/best:0}
+// Detector de frequência fundamental baseado no algoritmo YIN.
+// Ele procura a periodicidade da voz, em vez de escolher o maior pico bruto,
+// o que reduz bastante erros de oitava e confusão com harmônicos.
+function autoPitch(buf,sr){
+  const size=buf.length;
+  let mean=0; for(let i=0;i<size;i++) mean+=buf[i]; mean/=size;
+  let energy=0; for(let i=0;i<size;i++){const v=buf[i]-mean;energy+=v*v;}
+  const rms=Math.sqrt(energy/size); if(rms<.012) return 0;
+  const minTau=Math.max(2,Math.floor(sr/1000));
+  const maxTau=Math.min(Math.floor(size/2),Math.floor(sr/65));
+  const span=size-maxTau;
+  if(span<32) return 0;
+  const diff=new Float64Array(maxTau+1);
+  for(let tau=minTau;tau<=maxTau;tau++){
+    let sum=0;
+    for(let i=0;i<span;i++){
+      const a=buf[i]-mean, b=buf[i+tau]-mean, d=a-b;
+      sum+=d*d;
+    }
+    diff[tau]=sum;
+  }
+  let running=0;
+  const cmnd=new Float64Array(maxTau+1);
+  for(let tau=minTau;tau<=maxTau;tau++){
+    running+=diff[tau];
+    cmnd[tau]=running>0 ? diff[tau]*((tau-minTau+1)/running) : 1;
+  }
+  // Primeiro vale abaixo do limiar é preferido para evitar selecionar múltiplos da frequência.
+  const threshold=.14;
+  let tau=minTau;
+  while(tau<=maxTau && cmnd[tau]>=threshold) tau++;
+  if(tau>maxTau) return 0; // sem periodicidade suficientemente confiável: não inventa uma nota
+  while(tau+1<=maxTau && cmnd[tau+1]<cmnd[tau]) tau++;
+  // Interpolação parabólica para refinar a frequência entre amostras.
+  const left=Math.max(minTau,tau-1), right=Math.min(maxTau,tau+1);
+  const a=cmnd[left], b=cmnd[tau], c=cmnd[right];
+  const denom=(a-2*b+c);
+  const shift=Math.abs(denom)>1e-12 ? .5*(a-c)/denom : 0;
+  const refined=tau+Math.max(-.5,Math.min(.5,shift));
+  const clarity=1-b;
+  if(clarity<.80 || refined<=0) return 0;
+  const frequency=sr/refined;
+  return frequency>=65 && frequency<=1000 ? frequency : 0;
+}
 let deferred;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;document.querySelector('#install').classList.remove('hidden')});document.querySelector('#install').onclick=async()=>{if(deferred){deferred.prompt();await deferred.userChoice;deferred=null}};if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));render();
 })();
