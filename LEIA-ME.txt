@@ -1,0 +1,26 @@
+MEU MESTRE MUSICAL — CORREÇÃO DO DETECTOR VOCAL
+
+O ZIP contém um app.js completo de substituição.
+
+O detector foi ajustado para:
+- estimar a frequência fundamental com o método YIN;
+- esperar várias leituras consistentes antes de confirmar uma nota;
+- mostrar a primeira nota separada da nota atual;
+- permitir fixar a primeira nota;
+- registrar mudanças apenas depois de estabilidade;
+- limpar a sequência e reproduzir/copiar as notas capturadas.
+
+INSTALAÇÃO PELO CELULAR:
+1. Extraia este ZIP.
+2. Abra seu repositório no GitHub.
+3. Toque em Add file (Adicionar arquivo) > Upload files.
+4. Envie o app.js que está dentro do ZIP, substituindo o antigo.
+5. Em Commit changes, escolha "Commit directly to the main branch".
+6. Toque em "Commit changes" / "Confirmar alterações".
+7. Aguarde o GitHub Pages atualizar e recarregue o site no Chrome.
+
+IMPORTANTE:
+- O pacote substitui apenas app.js; não apague index.html nem style.css.
+- O microfone exige HTTPS e permissão no Chrome.
+- A detecção depende da qualidade do microfone, ruído, vibrato e acompanhamento.
+- O detector evita confirmar leituras instáveis, mas não promete precisão perfeita.
