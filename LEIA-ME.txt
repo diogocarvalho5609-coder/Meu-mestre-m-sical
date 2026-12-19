@@ -1,26 +1,29 @@
-MEU MESTRE MUSICAL — CORREÇÃO DO DETECTOR VOCAL
+MEU MESTRE MUSICAL — ATUALIZAÇÃO v5 (19/12/2026)
+Detector corrigido + GPS Harmônico + Escalas. Suas músicas (mmm_songs) continuam salvas.
 
-O ZIP contém um app.js completo de substituição.
+O QUE MUDOU
+1. Detector de voz/instrumento (página "Notas da voz"):
+   - YIN estima a fundamental, mas a NOTA GRANDE só troca após 5-6 leituras estáveis e próximas (mediana). Leituras entre notas (>45 cents do meio) e sinal fraco NÃO mudam a nota.
+   - Mostra Hz, cents e agulha. Modo Voz (80-1000 Hz) ou Instrumento (50-2000 Hz).
+   - O campo harmônico NÃO interfere mais na identificação.
+2. Tom provável ao vivo: só sugere com 12+ notas confirmadas e 4+ alturas. Antes disso: "Analisando…". Não inventa tom com 1 nota.
+3. GPS Harmônico (nova aba): ex. C - G - Am - F → tom provável, graus, no campo/fora, sugestões de passagem.
+4. Acordes: 14 tipos (maior, m, 7, maj7, m7, 6, m6, add9, 9, sus2, sus4, dim, m7b5, aug), notas, formação, diagrama violão/guitarra (posições abertas comuns e corretas) + teclado.
+5. Escalas (nova aba): maior, menor natural, pent. maior/menor — teclado + braço casas 0-12.
+6. Metrônomo 40-200 BPM; afinador com mesma estabilidade.
+7. Transposição corrigida para acordes com baixo [C/G] e bemóis.
+8. Cache do service worker atualizado (mmm-v5-20261219) para o Chrome baixar a versão nova.
 
-O detector foi ajustado para:
-- estimar a frequência fundamental com o método YIN;
-- esperar várias leituras consistentes antes de confirmar uma nota;
-- mostrar a primeira nota separada da nota atual;
-- permitir fixar a primeira nota;
-- registrar mudanças apenas depois de estabilidade;
-- limpar a sequência e reproduzir/copiar as notas capturadas.
-
-INSTALAÇÃO PELO CELULAR:
+COMO PUBLICAR PELO CELULAR (substituir)
 1. Extraia este ZIP.
-2. Abra seu repositório no GitHub.
-3. Toque em Add file (Adicionar arquivo) > Upload files.
-4. Envie o app.js que está dentro do ZIP, substituindo o antigo.
-5. Em Commit changes, escolha "Commit directly to the main branch".
-6. Toque em "Commit changes" / "Confirmar alterações".
-7. Aguarde o GitHub Pages atualizar e recarregue o site no Chrome.
+2. Abra github.com/diogocarvalho5609-coder/Meu-mestre-m-sical (branch main).
+3. Toque no arquivo a substituir (ex.: app.js) → lápis (editar) OU use Add file > Upload files para enviar o novo por cima.
+   Arquivos a enviar/sobrescrever: index.html, app.js, style.css, sw.js, manifest.webmanifest (o icon.svg pode manter).
+4. Em "Commit changes", marque "Commit directly to the main branch" → Commit changes.
+5. Aguarde 1-2 min. No Chrome, feche e reabra o site; se continuar antigo, limpe: Menu do site > Configurações do site > Limpar dados — ou só o cache do site. Suas músicas estão no localStorage do aparelho e NÃO são apagadas trocando os arquivos no GitHub.
+6. Teste: abra "Notas da voz", permita o microfone, cante um Lá sustentado — a nota deve estabilizar em vez de pular.
 
-IMPORTANTE:
-- O pacote substitui apenas app.js; não apague index.html nem style.css.
-- O microfone exige HTTPS e permissão no Chrome.
-- A detecção depende da qualidade do microfone, ruído, vibrato e acompanhamento.
-- O detector evita confirmar leituras instáveis, mas não promete precisão perfeita.
+IMPORTANTE / LIMITES HONESTOS
+- Microfone exige HTTPS (GitHub Pages OK) e permissão.
+- Acorde com acompanhamento alto junto, reverberação ou várias vozes pode confundir qualquer detector por microfone. Cante/t toque sozinho por alguns segundos para estabilizar.
+- Não prometo precisão perfeita em qualquer ambiente; prometo não trocar a nota a cada frame e não inventar um tom sem dados.
